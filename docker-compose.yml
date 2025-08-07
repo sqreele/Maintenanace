@@ -1,0 +1,75 @@
+# Removed version attribute as it's obsolete
+services:
+  db:
+    image: postgres:15-alpine
+    container_name: maintenance_db
+    environment:
+      POSTGRES_USER: maintenance_user
+      POSTGRES_PASSWORD: maintenance_pass
+      POSTGRES_DB: maintenance_db
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    networks:
+      - maintenance_network
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U maintenance_user"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  web:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: maintenance_api
+    volumes:
+      - ./app:/app/app
+      - ./alembic:/app/alembic
+      - ./alembic.ini:/app/alembic.ini
+      - ./uploads:/app/uploads
+    ports:
+      - "8000:8000"
+    environment:
+      DATABASE_URL: postgresql://maintenance_user:maintenance_pass@db:5432/maintenance_db
+      SECRET_KEY: your-secret-key-here
+      GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID}
+      GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET}
+      PYTHONPATH: /app
+    depends_on:
+      db:
+        condition: service_healthy
+    networks:
+      - maintenance_network
+    restart: unless-stopped
+
+  redis:
+    image: redis:7-alpine
+    container_name: maintenance_redis
+    ports:
+      - "6379:6379"
+    networks:
+      - maintenance_network
+
+  pgadmin:
+    image: dpage/pgadmin4:latest
+    container_name: maintenance_pgadmin
+    environment:
+      PGADMIN_DEFAULT_EMAIL: ${PGADMIN_EMAIL:-admin@example.com}
+      PGADMIN_DEFAULT_PASSWORD: ${PGADMIN_PASSWORD:-admin}
+      PGADMIN_CONFIG_SERVER_MODE: 'False'
+    ports:
+      - "5050:80"
+    networks:
+      - maintenance_network
+    depends_on:
+      - db
+    restart: unless-stopped
+
+volumes:
+  postgres_data:
+
+networks:
+  maintenance_network:
+    driver: bridge
