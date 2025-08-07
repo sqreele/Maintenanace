@@ -7,17 +7,20 @@ services:
       POSTGRES_USER: maintenance_user
       POSTGRES_PASSWORD: maintenance_pass
       POSTGRES_DB: maintenance_db
+      POSTGRES_INITDB_ARGS: "--auth-host=scram-sha-256 --auth-local=scram-sha-256"
     ports:
       - "5432:5432"
     volumes:
       - postgres_data:/var/lib/postgresql/data
+      - ./scripts/init_db.sql:/docker-entrypoint-initdb.d/init_db.sql
     networks:
       - maintenance_network
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U maintenance_user"]
+      test: ["CMD-SHELL", "pg_isready -U maintenance_user -d maintenance_db"]
       interval: 10s
       timeout: 5s
-      retries: 5
+      retries: 10
+      start_period: 30s
 
   web:
     build:
