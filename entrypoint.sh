@@ -3,10 +3,18 @@ set -e
 
 # Wait for database to be ready
 echo "Waiting for database to be ready..."
-while ! nc -z db 5432; do
-  sleep 1
+until nc -z db 5432; do
+  echo "PostgreSQL is unavailable - sleeping"
+  sleep 2
 done
-echo "Database is ready!"
+echo "PostgreSQL is up - checking database connection..."
+
+# Wait for database to accept connections to the specific database
+until PGPASSWORD=maintenance_pass psql -h db -U maintenance_user -d maintenance_db -c '\q'; do
+  echo "Waiting for maintenance_db database to be available..."
+  sleep 2
+done
+echo "Database maintenance_db is ready!"
 
 # Run database migrations
 echo "Running database migrations..."
